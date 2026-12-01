@@ -38,6 +38,14 @@ app = Flask(__name__)
 app.secret_key = APP_SECRET
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10MB
 
+# 학생/학부모 자동 로그인 유지: 세션 쿠키 수명 1년
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+# Render는 HTTPS 전용이므로 Secure 쿠키 활성화 (로컬 개발 시 비활성)
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("RENDER", "").lower() == "true" \
+                                      or os.environ.get("FLASK_ENV") == "production"
+
 # ─── 데이터 ──────────────────────────────────────────────────
 _data_cache = {
     "mtime": 0,
@@ -1552,6 +1560,7 @@ def login():
         elif student["pin"] and student["pin"] != pin:
             flash("PIN 번호가 일치하지 않습니다.", "error")
         else:
+            session.permanent = True  # 1년 자동 로그인 유지
             session["student_code"] = code
             session["student_name"] = student["name"]
             return redirect(url_for("my_page"))
