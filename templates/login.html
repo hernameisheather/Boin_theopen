@@ -17,4 +17,132 @@
   </form>
   <p class="hint">학생코드와 PIN은 담당 선생님께 안내받으실 수 있습니다.</p>
 </div>
+
+<!-- PWA 설치 안내 배너 -->
+<div id="pwa-install" class="pwa-install-card" hidden>
+  <div class="pwa-install-head">
+    <img src="/static/icons/icon-192.png" alt="" class="pwa-install-icon">
+    <div>
+      <strong class="pwa-install-title">앱으로 설치하기</strong>
+      <div class="pwa-install-sub">홈 화면에 아이콘 추가 — 매번 사이트 들어올 필요 없어요</div>
+    </div>
+    <button type="button" class="pwa-install-close" aria-label="닫기" onclick="pwaDismiss()">×</button>
+  </div>
+  <div id="pwa-install-android" hidden>
+    <button type="button" id="pwa-install-btn" class="btn-primary pwa-install-btn">📲 앱 설치</button>
+  </div>
+  <div id="pwa-install-ios" hidden>
+    <div class="pwa-install-ios-steps">
+      <div>1. 아래 Safari 공유 버튼 <span class="pwa-ios-icon">⬆️</span> 탭</div>
+      <div>2. "<b>홈 화면에 추가</b>" 선택</div>
+    </div>
+  </div>
+</div>
+
+<style>
+.pwa-install-card {
+  margin: 16px auto 0;
+  max-width: 420px;
+  background: #0f1115;
+  color: #fff;
+  border: 1px solid #2a2d33;
+  border-radius: 14px;
+  padding: 14px 14px 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18);
+}
+.pwa-install-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pwa-install-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  flex: 0 0 44px;
+}
+.pwa-install-title { font-size: 15px; display: block; }
+.pwa-install-sub { font-size: 12px; opacity: .78; margin-top: 2px; line-height: 1.35; }
+.pwa-install-close {
+  margin-left: auto;
+  background: transparent; border: none;
+  color: #bbb; font-size: 22px; line-height: 1;
+  cursor: pointer; padding: 4px 8px;
+}
+.pwa-install-btn { width: 100%; margin-top: 6px; }
+.pwa-install-ios-steps {
+  background: #1a1d24;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.pwa-ios-icon { display: inline-block; transform: translateY(-1px); }
+@media (prefers-color-scheme: light) {
+  .pwa-install-card { background: #111; color: #fff; }
+}
+</style>
+
+<script>
+(function () {
+  var card = document.getElementById('pwa-install');
+  if (!card) return;
+
+  // 이미 standalone으로 띄워져 있으면 숨김
+  var isStandalone = window.matchMedia('(display-mode: standalone)').matches
+                  || window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  // 사용자가 닫은 경우 7일간 숨김
+  try {
+    var ts = parseInt(localStorage.getItem('pwaInstallDismissed') || '0', 10);
+    if (ts && (Date.now() - ts) < 7 * 24 * 60 * 60 * 1000) return;
+  } catch (e) {}
+
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+  var isAndroid = /Android/.test(ua);
+
+  if (isAndroid || isIOS) {
+    card.hidden = false;
+  }
+  if (isIOS) {
+    document.getElementById('pwa-install-ios').hidden = false;
+  }
+  if (isAndroid) {
+    document.getElementById('pwa-install-android').hidden = false;
+  }
+
+  // Android/Chrome: beforeinstallprompt 캐치
+  var deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    card.hidden = false;
+    document.getElementById('pwa-install-android').hidden = false;
+  });
+
+  var btn = document.getElementById('pwa-install-btn');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+      } else {
+        alert('브라우저 메뉴(⋮)에서 "홈 화면에 추가" 또는 "앱 설치"를 선택해 주세요.');
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', function () {
+    card.hidden = true;
+    try { localStorage.setItem('pwaInstallDismissed', String(Date.now())); } catch (e) {}
+  });
+})();
+
+function pwaDismiss() {
+  var card = document.getElementById('pwa-install');
+  if (card) card.hidden = true;
+  try { localStorage.setItem('pwaInstallDismissed', String(Date.now())); } catch (e) {}
+}
+</script>
 {% endblock %}

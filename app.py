@@ -13,7 +13,7 @@ from urllib.parse import quote as url_quote
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
-    session, flash, send_file
+    session, flash, send_file, send_from_directory, make_response
 )
 from werkzeug.utils import secure_filename
 from openpyxl import load_workbook, Workbook
@@ -1518,6 +1518,24 @@ def parent_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return wrapper
+
+
+# ─── PWA (Progressive Web App) ──────────────────────────────
+@app.route("/sw.js")
+def service_worker():
+    resp = make_response(send_from_directory(app.static_folder, "sw.js"))
+    resp.headers["Content-Type"] = "application/javascript"
+    # SW must be allowed at root scope; prevent CDN/proxy from caching stale SW
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return resp
+
+
+@app.route("/manifest.webmanifest")
+def web_manifest():
+    resp = make_response(send_from_directory(app.static_folder, "manifest.webmanifest"))
+    resp.headers["Content-Type"] = "application/manifest+json"
+    return resp
 
 
 # ─── 라우트: 학부모 ──────────────────────────────────────────
