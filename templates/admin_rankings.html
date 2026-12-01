@@ -13,19 +13,58 @@
 </header>
 
 <nav class="term-tabs" role="tablist">
-  {% for t in terms %}
-  <a href="{{ url_for('admin_rankings', term=t) }}"
-     class="term-tab {% if t == selected_term %}active{% endif %}
-            {% if t == default_term %}term-current{% else %}term-archive{% endif %}"
+  {# 기본: 2학기 기말대비만 노출 #}
+  <a href="{{ url_for('admin_rankings', term=default_term) }}"
+     class="term-tab term-current {% if selected_term == default_term %}active{% endif %}"
      role="tab">
-    {% if t == default_term %}📚{% else %}📖{% endif %}
-    {{ t }}
-    {% if term_counts.get(t, 0) > 0 %}
-    <span class="term-count">{{ term_counts[t] }}</span>
+    📚 {{ default_term }}
+    {% if term_counts.get(default_term, 0) > 0 %}
+    <span class="term-count">{{ term_counts[default_term] }}</span>
     {% endif %}
   </a>
-  {% endfor %}
 </nav>
+
+<style>
+.term-archive-toggle {
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  background: #f5f5f7;
+  border: 1px dashed #c8c8d0;
+  border-radius: 8px;
+}
+.term-archive-toggle summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #666;
+  list-style: none;
+  user-select: none;
+}
+.term-archive-toggle summary::-webkit-details-marker { display: none; }
+.term-archive-toggle summary::before {
+  content: "▸ ";
+  display: inline-block;
+  transition: transform .15s;
+}
+.term-archive-toggle[open] summary::before { transform: rotate(90deg); }
+.term-archive-toggle[open] { background: #f0f0f3; }
+</style>
+<details class="term-archive-toggle" {% if selected_term != default_term %}open{% endif %}>
+  <summary>📁 지난 시즌 기록 보기 (중간대비 · 정규반 · 방학특강)</summary>
+  <nav class="term-tabs term-tabs-archive" role="tablist" style="margin-top:8px;">
+    {% for t in terms %}
+      {% if t != default_term %}
+      <a href="{{ url_for('admin_rankings', term=t) }}"
+         class="term-tab term-archive {% if t == selected_term %}active{% endif %}"
+         role="tab">
+        📖 {{ t }}
+        {% if term_counts.get(t, 0) > 0 %}
+        <span class="term-count">{{ term_counts[t] }}</span>
+        {% endif %}
+      </a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+</details>
 
 {% if selected_term != default_term %}
 <div class="term-archive-notice">

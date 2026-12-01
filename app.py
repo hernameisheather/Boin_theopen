@@ -1902,6 +1902,7 @@ def retake_backfill_google():
 def admin_login():
     if request.method == "POST":
         if request.form.get("password") == ADMIN_PASSWORD:
+            session.permanent = True  # 1년 자동 로그인 유지
             session["is_admin"] = True
             return redirect(url_for("admin"))
         flash("관리자 비밀번호가 올바르지 않습니다.", "error")
@@ -2852,6 +2853,7 @@ def admin_rankings():
 
     # 항목별로 학생별 점수 모으기 (숫자 점수만, 선택된 학기만)
     cat_scores = defaultdict(lambda: defaultdict(list))  # cat -> {code -> [scores]}
+    cat_latest_date = {}  # cat -> 가장 최근 응시 날짜 (정렬용)
     for r in data["records"]:
         if _term_of(r) != selected_term:
             continue
@@ -2860,6 +2862,9 @@ def admin_rankings():
             continue
         cat = r["category"] or "기타"
         cat_scores[cat][r["student_code"]].append(sc)
+        d = r.get("date") or ""
+        if d and d > cat_latest_date.get(cat, ""):
+            cat_latest_date[cat] = d
 
     # 항목별 등수 계산 (경쟁식: 1, 2, 2, 4)
     rankings = {}
@@ -2884,8 +2889,13 @@ def admin_rankings():
             e["rank"] = current_rank
         rankings[cat] = entries
 
-    # 항목명 알파벳 정렬 (한국어 가나다)
-    sorted_cats = sorted(rankings.keys())
+    # 최근 응시 날짜 내림차순 정렬 (같은 날짜면 이름 가나다)
+    sorted_cats = sorted(rankings.keys())  # 가나다 (안정 정렬 secondary)
+    sorted_cats = sorted(
+        sorted_cats,
+        key=lambda c: cat_latest_date.get(c, ""),
+        reverse=True,
+    )
 
     # 정렬 옵션 적용: 각 카테고리 표의 entries 재정렬
     def _sort_key(e):
