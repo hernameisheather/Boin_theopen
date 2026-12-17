@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% block title %}학부모/학생 단체 공지 문자{% endblock %}
+{% block content %}
+{% include "_admin_nav.html" %}
+
+<header class="page-header">
+  <div>
+    <h1>📣 학부모/학생 단체 공지 문자</h1>
+    <p class="muted small">
+      수신자 선택 → 메시지 입력 → <b>문자 앱 열기</b> → 폰에서 전송 버튼 탭
+      <br>※ 실제 발송은 폰의 메시지 앱에서 진행됩니다 (요금: 본인 폰 플랜 기준).
+    </p>
+  </div>
+</header>
+
+<!-- 1. 메시지 본문 -->
+<section class="card">
+  <h2>✉️ 메시지 본문</h2>
+  <div class="broadcast-templates">
+    <button type="button" class="btn-ghost" onclick="loadTemplate('winter2026')">🎄 예비고2 겨울방학 안내</button>
+    <button type="button" class="btn-ghost" onclick="loadTemplate('blank')">📝 비우기</button>
+  </div>
+  <textarea id="msg-body" class="broadcast-textarea" rows="14" placeholder="여기에 보낼 문자를 작성하세요..."></textarea>
+  <div class="msg-stats">
+    <span><b id="msg-len">0</b>자</span>
+    <span class="muted">(SMS 90자 / LMS 2,000자 / MMS 2,000자+이미지 — 폰 통신사 기준에 따라 자동 선택됨)</span>
+  </div>
+</section>
+
+<!-- 2. 수신자 선택 -->
+<section class="card">
+  <h2>👥 받는 사람</h2>
+
+  <div class="broadcast-options">
+    <div class="opt-row">
+      <span class="opt-label">📱 발송 대상:</span>
+      <label><input type="radio" name="recipient_type" value="parent" checked> 학부모 번호만</label>
+      <label><input type="radio" name="recipient_type" value="student"> 학생 번호만</label>
+      <label><input type="radio" name="recipient_type" value="both"> 학부모 + 학생 둘 다</label>
+    </div>
+
+    <div class="opt-row">
+      <span class="opt-label">📣 발송 방식:</span>
+      <label><input type="radio" name="send_mode" value="group" checked> 단체 발송 (한 번에)</label>
+      <label><input type="radio" name="send_mode" value="individual"> 개별 발송 (한 명씩)</label>
+    </div>
+
+    {% if academies %}
+    <div class="opt-row">
+      <span class="opt-label">🏫 학원 빠른 선택:</span>
+      {% for a in academies %}
+      <button type="button" class="btn-ghost btn-sm" onclick="selectByAcademy('{{ a|e }}')">{{ a }}만 선택</button>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="opt-row opt-notice">
+      💡 학생 정보에 <b>학원</b> 컬럼이 아직 없어서 수동 체크로 디오픈청담/대찬 학부모를 구분해 주세요.
+      (나중에 Excel에 <code>학원</code> 열 추가하면 한 번에 필터 가능)
+    </div>
+    {% endif %}
+
+    <div class="opt-row opt-actions">
+      <button type="button" class="btn-ghost btn-sm" onclick="selectAll(true)">✅ 전체 선택</button>
+      <button type="button" class="btn-ghost btn-sm" onclick="selectAll(false)">⬜ 전체 해제</button>
+    </div>
+  </div>
+
+  <div class="broadcast-list">
+    <table class="records broadcast-table">
+      <thead>
+        <tr>
+          <th style="width:40px"><input type="checkbox" id="chk-all" onclick="selectAll(this.checked)"></th>
+          <th style="width:130px">학생</th>
+          <th style="width:150px">학부모 번호</th>
+          <th style="width:150px">학생 번호</th>
+          <th>학원</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td>
+            <input type="checkbox"
+                   class="chk-recipient"
+                   data-name="{{ s.name|e }}"
+                   data-parent="{{ s.parent_phone|e }}"
+                   data-student="{{ s.phone|e }}"
+                   data-academy="{{ s.academy|e }}"
+                   onchange="updateCount()">
+          </td>
+          <td><b>{{ s.name }}</b> <br><code class="muted small">{{ s.code }}</code></td>
+          <td>{% if s.parent_phone %}{{ s.parent_phone }}{% else %}<span class="muted small">(없음)</span>{% endif %}</td>
+          <td>{% if s.phone %}{{ s.phone }}{% else %}<span class="muted small">(없음)</span>{% endif %}</td>
+          <td>{% if s.academy %}{{ s.academy }}{% else %}<span class="muted small">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 3. 발송 -->
+<section class="card broadcast-send">
+  <div class="send-summary">
+    선택된 학생 <b id="cnt-students">0</b>명 · 보낼 문자 <b id="cnt-messages">0</b>통
+  </div>
+  <button type="button" class="btn-primary btn-large" onclick="openSmsApp()">📱 문자 앱 열기</button>
+  <p class="muted small" style="margin-top:8px;">
+    버튼을 누르면 폰의 메시지 앱이 열립니다. 수신자와 내용 확인 후 <b>직접 전송</b>해 주세요.
+  </p>
+</section>
+
+<style>
+.broadcast-templates { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.broadcast-textarea {
+  width:100%; min-height: 240px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px; line-height: 1.55;
+  padding: 10px 12px;
+  border: 1px solid #ccc; border-radius: 8px;
+  box-sizing: border-box;
+}
+.msg-stats { margin-top: 6px; font-size: 12px; display: flex; gap: 10px; align-items: baseline; }
+.broadcast-options { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+.opt-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size: 13px; }
+.opt-label { font-weight:600; min-width:130px; }
+.opt-notice { background: #fff8e1; padding: 8px 12px; border-radius: 8px; border: 1px solid #f0d274; color: #6b5205; }
+.opt-actions { margin-top: 4px; }
+.btn-ghost {
+  background: #f3f4f6; border: 1px solid #d0d0d7;
+  border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.btn-ghost:hover { background: #e8ebf0; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.broadcast-list { max-height: 420px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 8px; }
+.broadcast-table { margin: 0; }
+.broadcast-table th { position: sticky; top: 0; background: #fafafa; z-index: 1; }
+.broadcast-send { text-align: center; }
+.send-summary { font-size: 15px; margin-bottom: 10px; }
+.btn-large { font-size: 16px; padding: 12px 28px; }
+</style>
+
+<script>
+const TEMPLATES = {
+  winter2026: `[디오픈청담 | 보인고 예비고2 겨울방학 안내]
+안녕하세요, 학부모님.
+보인고 영어 담당 신성희입니다.
+고2를 앞둔 이번 겨울방학(1-2월)은 수능모의고사 대비를 집중적으로 진행하고, 3월 전 마지막 2주간은 '미리 내신 시작반'으로 보인고 내신과 서술형을 준비 예정입니다. (상세 커리는 아래 블로그에서 확인하실 수 있습니다!)
+반 편성을 위해 선호 수업 시간과 학습 고민을 간단히 조사하고자 합니다. 학생과 상의하신 후 아래 설문에 응답 부탁드립니다.
+
+■ 겨울방학 수업 시간
+· 디오픈청담: 수요일 10:00~14:00 / 13:30~17:00
+· 대찬학원: 일요일 18:00~21:00
+※ 설문 결과를 참고하여 반 편성 후 안내드리겠습니다.
+
+▶ 선호 시간 및 학습 고민 설문
+https://forms.gle/G6mgKokbNLunSuuH9
+
+▶ 예비고2 겨울방학 특강 안내
+https://blog.naver.com/1spicy/224456693420
+
+▶ 이번 기말고사 분석 및 수업 적중 사례
+https://blog.naver.com/1spicy/224517563034
+
+응답해 주신 학습 고민은 겨울방학 수업 준비와 개별 상담에 참고하겠습니다. 감사합니다.`,
+  blank: ''
+};
+
+function loadTemplate(key) {
+  const ta = document.getElementById('msg-body');
+  ta.value = TEMPLATES[key] || '';
+  updateLen();
+  // 겨울방학 템플릿 로드 시 안내
+  if (key === 'winter2026') {
+    alert('💡 디오픈청담 학부모만 선택해서 보낼 때는 아래 체크박스에서 해당 학생들만 체크하세요.\n(학원 컬럼 추가 전까지는 수동 선택)');
+  }
+}
+
+function updateLen() {
+  const ta = document.getElementById('msg-body');
+  document.getElementById('msg-len').textContent = (ta.value || '').length;
+}
+document.getElementById('msg-body').addEventListener('input', updateLen);
+
+function getRecipientType() {
+  const el = document.querySelector('input[name="recipient_type"]:checked');
+  return el ? el.value : 'parent';
+}
+function getSendMode() {
+  const el = document.querySelector('input[name="send_mode"]:checked');
+  return el ? el.value : 'group';
+}
+
+function collectPhones() {
+  const type = getRecipientType();
+  const checked = document.querySelectorAll('.chk-recipient:checked');
+  const phones = [];
+  const seen = new Set();
+  checked.forEach(cb => {
+    const p = (cb.dataset.parent || '').replace(/[-\s]/g, '');
+    const s = (cb.dataset.student || '').replace(/[-\s]/g, '');
+    if (type === 'parent' || type === 'both') {
+      if (p && !seen.has(p)) { phones.push(p); seen.add(p); }
+    }
+    if (type === 'student' || type === 'both') {
+      if (s && !seen.has(s)) { phones.push(s); seen.add(s); }
+    }
+  });
+  return { phones, studentCount: checked.length };
+}
+
+function updateCount() {
+  const { phones, studentCount } = collectPhones();
+  document.getElementById('cnt-students').textContent = studentCount;
+  document.getElementById('cnt-messages').textContent = phones.length;
+}
+
+function selectAll(state) {
+  document.querySelectorAll('.chk-recipient').forEach(cb => { cb.checked = state; });
+  document.getElementById('chk-all').checked = state;
+  updateCount();
+}
+function selectByAcademy(name) {
+  document.querySelectorAll('.chk-recipient').forEach(cb => {
+    cb.checked = (cb.dataset.academy || '') === name;
+  });
+  updateCount();
+}
+
+document.querySelectorAll('input[name="recipient_type"]').forEach(el => el.addEventListener('change', updateCount));
+
+function openSmsApp() {
+  const body = (document.getElementById('msg-body').value || '').trim();
+  if (!body) { alert('먼저 메시지 본문을 입력하세요.'); return; }
+  const { phones } = collectPhones();
+  if (phones.length === 0) { alert('수신자를 1명 이상 선택하세요.'); return; }
+
+  const mode = getSendMode();
+  const encoded = encodeURIComponent(body);
+
+  if (mode === 'group') {
+    const uri = 'sms:' + phones.join(',') + '?body=' + encoded;
+    const a = document.createElement('a');
+    a.href = uri;
+    document.body.appendChild(a); a.click(); a.remove();
+  } else {
+    // 개별 발송: 첫 번째만 즉시 열고, 나머지는 사용자가 돌아와서 다음 버튼 누르도록
+    if (!window._bcQueue) window._bcQueue = [];
+    window._bcQueue = phones.slice();
+    openNextIndividual(encoded);
+  }
+}
+
+function openNextIndividual(encoded) {
+  if (!window._bcQueue || window._bcQueue.length === 0) {
+    alert('🎉 모든 개별 발송 창을 열었습니다.');
+    return;
+  }
+  const next = window._bcQueue.shift();
+  const remain = window._bcQueue.length;
+  const uri = 'sms:' + next + '?body=' + encoded;
+  const a = document.createElement('a');
+  a.href = uri;
+  document.body.appendChild(a); a.click(); a.remove();
+  if (remain > 0) {
+    setTimeout(() => {
+      if (confirm(`방금 ${next} 전송 완료하셨나요?\n남은 ${remain}명 중 다음 사람 열까요?`)) {
+        openNextIndividual(encoded);
+      } else {
+        window._bcQueue = [];
+      }
+    }, 800);
+  }
+}
+
+updateCount();
+updateLen();
+</script>
+{% endblock %}

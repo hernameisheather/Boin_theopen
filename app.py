@@ -3027,6 +3027,34 @@ def admin_flags():
     )
 
 
+# ─── 라우트: 관리자 — 학부모/학생 단체 공지 문자 ─────────────
+@app.route("/admin/broadcast", methods=["GET"])
+@admin_required
+def admin_broadcast():
+    data = load_data()
+    rows = []
+    for code, s in data["students"].items():
+        if not s.get("name"):
+            continue
+        rows.append({
+            "code": code,
+            "name": s.get("name", ""),
+            "phone": (s.get("phone") or "").strip(),
+            "parent_phone": (s.get("parent_phone") or "").strip(),
+            "academy": (s.get("academy") or "").strip(),  # 선택 필드 (향후)
+        })
+    rows.sort(key=lambda r: r["name"])
+
+    # 학원 그룹 목록 (지금은 비어 있을 가능성 큼)
+    academies = sorted({r["academy"] for r in rows if r["academy"]})
+
+    return render_template(
+        "admin_broadcast.html",
+        students=rows,
+        academies=academies,
+    )
+
+
 # ─── 라우트: 관리자 — 공지사항(이번주 숙제 + 한마디) ────────
 @app.route("/admin/announcements", methods=["GET", "POST"])
 @admin_required

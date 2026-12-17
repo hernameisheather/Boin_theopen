@@ -5,6 +5,7 @@
   <a href="{{ url_for('admin_rankings') }}" class="{% if request.endpoint == 'admin_rankings' %}active{% endif %}">🏆 시험 등수</a>
   <a href="{{ url_for('admin_retakes') }}" class="{% if request.endpoint == 'admin_retakes' %}active{% endif %}">🔄 재시험 대상</a>
   <a href="{{ url_for('admin_announcements') }}" class="{% if request.endpoint == 'admin_announcements' %}active{% endif %}">📢 공지사항</a>
+  <a href="{{ url_for('admin_broadcast') }}" class="{% if request.endpoint == 'admin_broadcast' %}active{% endif %}">📣 공지 문자</a>
   <a href="{{ url_for('admin_flags') }}" class="{% if request.endpoint == 'admin_flags' %}active{% endif %}">⚠️ 특이사항</a>
   <a href="{{ url_for('admin_clinic') }}" class="{% if request.endpoint == 'admin_clinic' %}active{% endif %}">🩺 클리닉</a>
   <a href="{{ url_for('admin_deadlines') }}" class="{% if request.endpoint == 'admin_deadlines' %}active{% endif %}">📅 완료 일자</a>
