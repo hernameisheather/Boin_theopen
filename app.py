@@ -686,6 +686,32 @@ def compute_review_test_records(student_records):
     return result
 
 
+def compute_review_score_trend(student_records):
+    """리뷰 테스트 점수 추이 — 숫자 점수가 있는 리뷰테스트 전체를
+    (재시험 포함) 날짜 오름차순으로 반환. 추이 표/차트용.
+
+    같은 시험을 두 번 봤으면 두 건 모두 포함 (재시 전후 비교 가능).
+    """
+    pts = []
+    for r in student_records:
+        cat = (r.get("category") or "").strip()
+        if not cat:
+            continue
+        cat_lower = cat.lower()
+        if "review" not in cat_lower and "리뷰" not in cat_lower:
+            continue
+        sc = _parse_score(r.get("score"))
+        if sc is None:
+            continue
+        pts.append({
+            "test_name": cat,
+            "date": r.get("date") or "",
+            "score": sc,
+        })
+    pts.sort(key=lambda x: (x["date"], x["test_name"]))
+    return pts
+
+
 # ─── 평가 시험 (4개: 중간평가 1·2차, 파이널 1·2차) ────────────
 EVALUATION_TESTS = [
     {"label": "보신반 재시험 (D6-9)", "key": "retake_boin", "is_retake": False},
@@ -1765,6 +1791,22 @@ def my_page():
     review_done = sum(1 for r in review_records if r["completed"])
     review_total = len(review_records)
 
+    # 리뷰 테스트 점수 추이 (숫자 점수만, 날짜 오름차순)
+    review_trend = compute_review_score_trend(items)
+    review_trend_chart = _build_chart(review_trend, width=560, height=180) if review_trend else None
+    review_trend_stats = None
+    if review_trend:
+        scores = [p["score"] for p in review_trend]
+        review_trend_stats = {
+            "count": len(scores),
+            "avg": round(sum(scores) / len(scores), 1),
+            "best": max(scores),
+            "worst": min(scores),
+            "latest": review_trend[-1]["score"],
+            "first": review_trend[0]["score"],
+            "delta": round(review_trend[-1]["score"] - review_trend[0]["score"], 1),
+        }
+
     return render_template(
         "student.html",
         student=student,
@@ -1787,6 +1829,9 @@ def my_page():
         review_records=review_records,
         review_done=review_done,
         review_total=review_total,
+        review_trend=review_trend,
+        review_trend_chart=review_trend_chart,
+        review_trend_stats=review_trend_stats,
         last_update=datetime.fromtimestamp(data["mtime"]).strftime("%Y-%m-%d %H:%M") if data["mtime"] else "—",
         term_sections=STUDENT_TERM_SECTIONS,
         selected_term=selected_term,
